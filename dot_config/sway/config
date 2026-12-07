@@ -94,6 +94,8 @@ tiling_drag enable
 
 # waybar のネットワーク詳細ポップアップ (waybar-netinfo) を中央フロート表示
 for_window [app_id="netinfo-popup"] floating enable, resize set 520 300, move position center
+# waybar ストレージバーのクリックで開く ncdu を中央フロート表示
+for_window [app_id="storage-popup"] floating enable, resize set 1000 700, move position center
 
 bindsym $mod+Return exec kitty
 bindsym $mod+Shift+q kill

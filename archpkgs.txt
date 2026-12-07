@@ -39,3 +39,4 @@ starship
 
 # Nerd Font (kitty で使用)
 otf-monaspace-nerd
+ncdu                   # waybar ストレージバーのクリックで容量の内訳を見る

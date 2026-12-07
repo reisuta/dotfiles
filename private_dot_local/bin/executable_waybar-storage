@@ -1,0 +1,141 @@
+#!/bin/bash
+# waybar ストレージモジュール (custom/storage)。
+# iPhone の「ストレージ」画面のように、PC 全体の容量を 1 本のバーで
+# 用途別に色分けして表示する。ホバーで内訳、クリックで ncdu。
+#
+#   バー:     󰋊 ██████████░░░░░░  302/502GB
+#   ツールチップ: カテゴリごとの色付き凡例とサイズ
+#
+# 単位は iPhone / macOS と同じ 1000 ベースの GB（SI）。
+# 「空き」は df の Avail（一般ユーザーが実際に書ける量）。ext4 が root 用に
+# 確保している予約ブロックは空きに含めず「予約」として別に表示する。
+#
+# 容量の取り方:
+#   - 全体 / 使用量 / システム(/) は df から毎回取得（軽い）
+#   - ホーム配下のカテゴリは du が重いので、バックグラウンドで測って
+#     キャッシュし、DU_TTL 秒より古くなったら測り直す
+#
+# 依存: coreutils(df/du/stat), awk, flock(util-linux), ionice
+
+set -uo pipefail
+
+BAR_WIDTH=20         # バーのセル数
+DU_TTL=1800          # du キャッシュの有効期間（秒）
+CELL="█"
+COLOR_FREE="#45475a"     # surface1
+COLOR_RESERVED="#6c7086" # overlay0 — 空きとは別の灰色
+
+# 表示カテゴリ: "ラベル|パス|色"。ホームの容量を食いがちな場所を並べる。
+# ここに無い分は「その他」にまとめて表示される。
+CATEGORIES=(
+    "アプリデータ|$HOME/.local/share|#cba6f7"   # mauve
+    "キャッシュ|$HOME/.cache|#fab387"           # peach
+    "Repos|$HOME/Repos|#a6e3a1"                 # green
+)
+COLOR_SYSTEM="#89b4fa"  # blue
+COLOR_OTHER="#f9e2af"   # yellow
+
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/waybar-storage"
+DU_CACHE="$CACHE_DIR/du"
+mkdir -p "$CACHE_DIR"
+
+# --- 実ディスクのファイルシステムを合計（btrfs サブボリューム等は source で重複排除） ---
+# 1 行目: 全体 使用 空き システム(/)使用 最大使用率、2 行目以降: マウント先 空き
+# 使用率は df の Use% と同じく 使用/(使用+空き) を切り上げ（予約分は分母に入れない）
+fs_info=$(
+    df -B1 -l --output=source,fstype,size,used,avail,target \
+        -x tmpfs -x devtmpfs -x efivarfs -x overlay -x squashfs -x vfat 2>/dev/null |
+    awk 'NR>1 && !seen[$1]++ {
+            t+=$3; u+=$4; a+=$5
+            if ($6=="/") r=$4
+            d = $4 + $5
+            p = (d>0) ? int(($4*100 + d - 1) / d) : 0
+            if (p>m) m=p
+            mounts = mounts sprintf("%s %d\n", $6, $5)
+         }
+         END { printf "%d %d %d %d %d\n%s", t, u, a, r, m, mounts }'
+)
+read -r total used avail root_used warn_pct <<< "$(head -n1 <<< "$fs_info")"
+mount_lines=$(tail -n +2 <<< "$fs_info")
+
+# --- du キャッシュの更新（古ければバックグラウンドで測り直す） ---
+refresh_du() {
+    (
+        flock -n 9 || exit 0
+        tmp="$DU_CACHE.tmp"
+        : > "$tmp"
+        for c in "${CATEGORIES[@]}"; do
+            path="${c#*|}"; path="${path%%|*}"
+            size=$(ionice -c3 nice -n19 du -sxB1 "$path" 2>/dev/null | awk '{print $1}')
+            printf '%s\t%s\n' "$path" "${size:-0}" >> "$tmp"
+        done
+        mv "$tmp" "$DU_CACHE"
+    ) 9>"$CACHE_DIR/lock" >/dev/null 2>&1 &
+}
+now=$(date +%s)
+mtime=$(stat -c %Y "$DU_CACHE" 2>/dev/null || echo 0)
+if (( now - mtime > DU_TTL )); then
+    refresh_du
+fi
+
+# --- セグメント組み立て: ラベル / バイト数 / 色 ---
+labels=("システム (/)")
+sizes=("$root_used")
+colors=("$COLOR_SYSTEM")
+known=$root_used
+for c in "${CATEGORIES[@]}"; do
+    IFS='|' read -r label path color <<< "$c"
+    size=$(awk -F'\t' -v p="$path" '$1==p {print $2}' "$DU_CACHE" 2>/dev/null)
+    size=${size:-0}
+    labels+=("$label"); sizes+=("$size"); colors+=("$color")
+    known=$(( known + size ))
+done
+other=$(( used - known )); (( other < 0 )) && other=0
+labels+=("その他"); sizes+=("$other"); colors+=("$COLOR_OTHER")
+reserved=$(( total - used - avail )); (( reserved < 0 )) && reserved=0
+labels+=("予約 (root 用)"); sizes+=("$reserved"); colors+=("$COLOR_RESERVED")
+labels+=("空き"); sizes+=("$avail"); colors+=("$COLOR_FREE")
+
+# 1000 ベース (SI) で表示: 301.8GB / 7.5GB
+human() { numfmt --to=si --round=nearest --suffix=B --format='%.1f' "$1"; }
+gb()    { numfmt --to=si --round=nearest --format='%.0f' "$1" | sed 's/[A-Z]$//'; }
+
+# --- バー描画: 累積値を丸めて境界を決める（合計セル数が必ず BAR_WIDTH になる） ---
+bar=""
+cum=0; prev=0
+for i in "${!sizes[@]}"; do
+    cum=$(( cum + sizes[i] ))
+    edge=$(( total > 0 ? (cum * BAR_WIDTH + total / 2) / total : 0 ))
+    n=$(( edge - prev )); prev=$edge
+    (( n > 0 )) || continue
+    cells=$(printf "%${n}s" "" | sed "s/ /$CELL/g")
+    bar+="<span color='${colors[i]}'>$cells</span>"
+done
+
+text="󰋊 $bar $(gb "$used")/$(gb "$total")GB"
+
+# --- ツールチップ: iPhone 風の凡例（全角混じりでも揃うようサイズを先に右寄せ） ---
+tip="<b>ストレージ</b>  $(human "$used") / $(human "$total") 使用\n"
+for i in "${!sizes[@]}"; do
+    tip+="\n<span color='${colors[i]}'>■</span> $(printf '%7s' "$(human "${sizes[i]}")")  ${labels[i]}"
+done
+# 空きはパーティションをまたいで使えないので、マウント先ごとの内訳も出す
+while read -r mnt fs_avail; do
+    [ -n "$mnt" ] || continue
+    tip+="\n          └ $(printf '%7s' "$(human "$fs_avail")")  $mnt"
+done <<< "$mount_lines"
+if [ -f "$DU_CACHE" ]; then
+    age=$(( (now - mtime) / 60 ))
+    tip+="\n\n<small>内訳は ${age} 分前に計測 / クリックで ncdu</small>"
+else
+    tip+="\n\n<small>内訳を計測中…</small>"
+fi
+tip="<tt>$tip</tt>"
+
+# --- 状態クラス: どれか 1 つでも逼迫していたら色を変える ---
+class="normal"
+(( warn_pct >= 90 )) && class="warning"
+(( warn_pct >= 95 )) && class="critical"
+
+printf '{"text":"%s","tooltip":"%s","class":"%s","percentage":%d}\n' \
+    "$text" "$tip" "$class" "$(( total > 0 ? used * 100 / total : 0 ))"
