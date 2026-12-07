@@ -1,6 +1,6 @@
-#!/bin/bash
-# Firefox / Zen の設定を反映する。chezmoi apply 後に実行。
-# 下のハッシュが変わると再実行される (= 素材を編集して chezmoi apply で自動反映)。
+#!/usr/bin/env bash
+# Firefox / Zen の設定を反映する。旧 chezmoi run_onchange_after_setup-browsers。
+# dot_config/firefox・dot_config/zen の素材を編集したら `just browsers` で反映する。
 #
 # 方針: 共通設定(prefs / 自作スタート画面 / policies)は dot_config/firefox を「正」とし、
 #       Zen はそれを踏襲。ブラウザ固有のテーマCSSと追加prefsだけ分離する。
@@ -9,20 +9,12 @@
 #
 # プロファイル名はランダムなので profiles.ini から解決し、実体をコピーする。
 # 反映には対象ブラウザの再起動が必要。
-#
-# ff user.js   hash: {{ include "dot_config/firefox/user.js" | sha256sum }}
-# ff chrome    hash: {{ include "dot_config/firefox/chrome/userChrome.css" | sha256sum }}
-# ff policies  hash: {{ include "dot_config/firefox/policies.json" | sha256sum }}
-# newtab html  hash: {{ include "dot_config/firefox/newtab/index.html" | sha256sum }}
-# zen user.js  hash: {{ include "dot_config/zen/user.js" | sha256sum }}
-# zen chrome   hash: {{ include "dot_config/zen/chrome/userChrome.css" | sha256sum }}
-# icon abstract hash: {{ include "private_dot_local/share/icons/browser-variants/abstract-neon.svg" | sha256sum }}
-# icon zen      hash: {{ include "private_dot_local/share/icons/browser-variants/zen-abstract.svg" | sha256sum }}
-
 set -euo pipefail
+# shellcheck source=scripts/setup/lib.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
-FF="{{ .chezmoi.sourceDir }}/dot_config/firefox"   # 共通 ＆ Firefox
-ZEN="{{ .chezmoi.sourceDir }}/dot_config/zen"      # Zen 固有
+FF="$REPO_ROOT/dot_config/firefox"   # 共通 ＆ Firefox
+ZEN="$REPO_ROOT/dot_config/zen"      # Zen 固有
 XDG="${XDG_CONFIG_HOME:-$HOME/.config}"
 
 # profiles.ini からアクティブなプロファイルの相対パスを取得 (Firefox/Zen共通フォーマット)
@@ -75,16 +67,16 @@ deploy "$HOME/.zen"                                "$ZEN/chrome/userChrome.css" 
 deploy "$XDG/zen"                                  "$ZEN/chrome/userChrome.css" "$ZEN/user.js"
 deploy "$HOME/.var/app/app.zen_browser.zen/.zen"   "$ZEN/chrome/userChrome.css" "$ZEN/user.js"
 
-{{ if and (eq .chezmoi.os "linux") (eq .chezmoi.osRelease.id "arch") (not (.chezmoi.kernel.osrelease | lower | contains "microsoft")) -}}
-# policies: Firefox は /etc/firefox/policies/ に配置。
+# policies: Firefox は /etc/firefox/policies/ に配置 (Arch native のみ)。
 # Zen は /opt/zen-browser-bin/distribution/policies.json (パッケージ所有・更新で上書き) のため触らない。
-if command -v firefox >/dev/null 2>&1; then
-    echo "==> policies.json を /etc/firefox/policies/ へ反映 (Firefoxのみ)"
-    sudo install -Dm644 "$FF/policies.json" /etc/firefox/policies/policies.json
+if is_arch_native; then
+    if command -v firefox >/dev/null 2>&1; then
+        echo "==> policies.json を /etc/firefox/policies/ へ反映 (Firefoxのみ)"
+        sudo install -Dm644 "$FF/policies.json" /etc/firefox/policies/policies.json
+    fi
+else
+    echo "(policies.json は Arch native の Firefox のみ。スキップ)"
 fi
-{{ else -}}
-echo "(policies.json は Arch native の Firefox のみ。スキップ)"
-{{ end -}}
 
 # 初回のみ、ブラウザアイコンの既定を設定 (以後の手動切替 browser-icon は尊重する)
 if [ -x "$HOME/.local/bin/browser-icon" ]; then

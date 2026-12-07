@@ -138,7 +138,7 @@ if [ "$OS" = "linux" ] && [ "$IS_WSL" = "0" ] && [ "$DISTRO" = "arch" ]; then
         if grep -qi '^ENABLED=yes' /etc/ufw/ufw.conf 2>/dev/null; then
             ok "ufw active"
         else
-            warn "ufw インストール済みだが無効 (sudo ufw enable / 詳細は run_once_after_security-hardening.sh)"
+            warn "ufw インストール済みだが無効 (just firewall / 詳細は scripts/setup/firewall.sh)"
         fi
     else
         fail "ufw not installed (ファイアウォール無し)"

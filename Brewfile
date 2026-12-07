@@ -1,5 +1,5 @@
 # macOS で `brew bundle --file=Brewfile` 経由でインストールされる
-# パッケージ一覧。chezmoi の run_once_before_install-packages.sh.tmpl から呼ばれる。
+# パッケージ一覧。scripts/setup/packages.sh (just packages) から呼ばれる。
 
 # シェル・ターミナル基盤
 brew "git"

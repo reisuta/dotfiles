@@ -1,9 +1,9 @@
-# keyd 設定は /etc/keyd へ run_onchange スクリプトでコピーするため、
+# keyd 設定は /etc/keyd へ just keyd (scripts/setup/keyd.sh) でコピーするため、
 # ~/.config/keyd には配置しない（keyd は /etc/keyd/*.conf のみ読む）。
 .config/keyd
 
 # Firefox / Zen の設定はランダムなプロファイル名のディレクトリへ
-# run_onchange スクリプトでコピーするため、~/.config 直下には配置しない
+# just browsers (scripts/setup/browsers.sh) でコピーするため、~/.config 直下には配置しない
 # （dot_config/firefox・dot_config/zen はあくまで素材置き場）。
 .config/firefox
 .config/zen

@@ -4,7 +4,7 @@
 # ============================================================
 # セキュリティ
 # ============================================================
-# ファイアウォール。有効化と既定ポリシーは run_once_after_security-hardening.sh.tmpl で実施。
+# ファイアウォール。有効化と既定ポリシーは scripts/setup/firewall.sh (just firewall) で実施。
 ufw
 
 # ============================================================
@@ -65,7 +65,7 @@ papirus-icon-theme
 
 # ============================================================
 # キーマップ (keyd: SpaceFn レイヤー等)
-# 設定は dot_config/keyd/default.conf → run_onchange_after_install-keyd.sh.tmpl が
+# 設定は dot_config/keyd/default.conf → scripts/setup/keyd.sh (just keyd) が
 # /etc/keyd へ反映＆有効化する。evdev レベルなので X11(i3)/Wayland(sway) 両対応。
 # ============================================================
 keyd

@@ -1,30 +1,28 @@
-#!/bin/bash
-# デフォルトシェルを zsh に切り替える。
-# chezmoi が apply 後に1度だけ実行する。
-#
+#!/usr/bin/env bash
+# デフォルトシェルを zsh に切り替える。旧 chezmoi run_once_after_change-shell。
 # 「dot_zshrc が配置されているのにシェルが bash のまま」を防ぐのが役目。
-
 set -euo pipefail
+# shellcheck source=scripts/setup/lib.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
 ZSH_PATH="$(command -v zsh || true)"
-
 if [ -z "$ZSH_PATH" ]; then
     echo "zsh が見つからないためシェル切替はスキップします"
     exit 0
 fi
 
 # /etc/shells に zsh のパスが無ければ追加 (Linux で必要なケースあり)
-if ! grep -qF "$ZSH_PATH" /etc/shells; then
+if ! grep -qF "$ZSH_PATH" /etc/shells 2>/dev/null; then
     echo "==> $ZSH_PATH を /etc/shells に追加"
     echo "$ZSH_PATH" | sudo tee -a /etc/shells >/dev/null
 fi
 
-# 現在のデフォルトシェルを取得 (Linux: getent / macOS: dscl)
-{{ if eq .chezmoi.os "darwin" -}}
-CURRENT_SHELL="$(dscl . -read "/Users/$USER" UserShell 2>/dev/null | awk '{print $2}')"
-{{ else -}}
-CURRENT_SHELL="$(getent passwd "$USER" | cut -d: -f7)"
-{{ end -}}
+# 現在のデフォルトシェルを取得 (macOS: dscl / Linux: getent)
+if [ "$(os)" = "Darwin" ]; then
+    CURRENT_SHELL="$(dscl . -read "/Users/$USER" UserShell 2>/dev/null | awk '{print $2}')"
+else
+    CURRENT_SHELL="$(getent passwd "$USER" | cut -d: -f7)"
+fi
 
 if [ "$CURRENT_SHELL" != "$ZSH_PATH" ]; then
     echo "==> デフォルトシェルを $ZSH_PATH に変更"
