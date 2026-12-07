@@ -59,6 +59,11 @@ wsl-conf:
 browsers:
     @bash {{ REPO }}/scripts/setup/browsers.sh
 
+# setup には含めない: ブートローダを触るので明示的に実行する
+# 起動画面 (rEFInd + Plymouth, Catppuccin) と予備 UKI を反映 (native Arch のみ)
+boot:
+    @bash {{ REPO }}/scripts/setup/boot.sh
+
 # 環境ヘルスチェック (副作用なし)
 doctor:
     @bash {{ justfile_directory() }}/scripts/doctor.sh

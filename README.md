@@ -273,6 +273,7 @@ Available recipes:
     firewall       # ufw を有効化 (native Arch のみ)
     wsl-conf       # /etc/wsl.conf を配置 (WSL のみ)
     browsers       # Firefox / Zen の設定を反映
+    boot           # 起動画面 (rEFInd + Plymouth, Catppuccin) と予備 UKI を反映 (native Arch のみ)
     doctor         # 環境ヘルスチェック (副作用なし)
     lint           # シェルスクリプトの静的解析
     plugins-update # Neovim プラグインを最新化 (lazy.nvim sync)
@@ -319,6 +320,24 @@ Available recipes:
 | `just browsers` | Firefox / Zen のプロファイルへ設定を反映 | 全 OS |
 
 設定を編集したら該当タスクだけ叩き直せばよい (例: keyd 設定を変えたら `just keyd`)。
+
+---
+
+#### `just boot`
+
+> 🔴 大きな副作用 (ブートローダ / initramfs の変更、sudo 要)
+
+ブートローダを触るので `just setup` には含めない。native Arch (UEFI + UKI 構成) 専用。
+
+**何が起きる?**
+1. `/boot` と起動まわりの `/etc` 設定を `~/.local/state/boot-backup/` に退避
+2. 予備の UKI (`arch-linux-fallback.efi`) を有効化
+3. Plymouth (起動スプラッシュ) を設定し、`quiet splash` をカーネル引数に追加
+4. `mkinitcpio -P` で UKI を再生成
+5. rEFInd (グラフィカルな起動メニュー) を ESP に入れ、`system/boot/` の設定とテーマを配置
+
+既存の systemd-boot は消さないので、UEFI の起動選択メニューからいつでも従来どおり起動できる。
+元に戻す手順は `scripts/setup/boot.sh` 冒頭のコメントを参照。
 
 **例**
 
@@ -569,7 +588,9 @@ chezmoi forget ~/.gitconfig
     ├── doctor.sh                 ← `just doctor` の実体
     └── setup/                    ← `just setup` 系タスクの実体 (旧 run_once_* スクリプト)
         ├── lib.sh                ← OS / distro / WSL 判定の共通ヘルパ
-        └── packages.sh, shell.sh, keyd.sh, firewall.sh, wsl-conf.sh, browsers.sh
+        └── packages.sh, shell.sh, keyd.sh, firewall.sh, wsl-conf.sh, browsers.sh, boot.sh
+system/
+└── boot/                         ← `just boot` の素材 (rEFInd 設定 / Catppuccin テーマ)。ホームには配置しない
 ```
 
 ---

@@ -131,3 +131,8 @@ tailscale
 tigervnc
 remmina
 moonlight-qt
+
+# 起動画面 (just boot)。native Arch のみ
+efibootmgr
+refind                 # グラフィカルな起動メニュー
+plymouth               # 起動中のスプラッシュ画面
