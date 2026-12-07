@@ -2,7 +2,7 @@
 # `sudo apt install -y $(grep -v '^#' aptpkgs.txt | grep -v '^$')` で一括インストール
 #
 # NOTE: apt 標準リポジトリにないツール (eza / atuin / mise) は
-# run_once_before_install-packages.sh.tmpl 内で別経路 (cargo / curl) でインストールする。
+# scripts/setup/packages.sh (just packages) 内で別経路 (cargo / curl) でインストールする。
 
 # シェル・ターミナル基盤
 git

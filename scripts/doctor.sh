@@ -58,7 +58,7 @@ fi
 if [ -n "$ZSH_PATH" ]; then
     if [ "$OS" = "darwin" ]; then
         CURRENT_SHELL="$(dscl . -read "/Users/$USER" UserShell 2>/dev/null | awk '{print $2}')"
-        # macOS はログインシェルを /bin/zsh に固定する (run_once_after_change-shell.sh.tmpl 参照)
+        # macOS はログインシェルを /bin/zsh に固定する (scripts/setup/shell.sh 参照)
         EXPECTED_SHELL="/bin/zsh"
     else
         CURRENT_SHELL="$(getent passwd "$USER" | cut -d: -f7)"
@@ -141,7 +141,7 @@ if [ "$OS" = "linux" ] && [ "$IS_WSL" = "0" ] && [ "$DISTRO" = "arch" ]; then
         if grep -qi '^ENABLED=yes' /etc/ufw/ufw.conf 2>/dev/null; then
             ok "ufw active"
         else
-            warn "ufw インストール済みだが無効 (sudo ufw enable / 詳細は run_once_after_security-hardening.sh)"
+            warn "ufw インストール済みだが無効 (just firewall / 詳細は scripts/setup/firewall.sh)"
         fi
     else
         fail "ufw not installed (ファイアウォール無し)"

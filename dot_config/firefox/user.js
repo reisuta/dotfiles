@@ -1,6 +1,6 @@
 // user.js — Firefox / Zen の about:config 設定をコード化したもの。
 // 起動時に Firefox がこれを読み、prefs.js へ上書き適用する。
-//   配置先: <profile>/user.js  (run_onchange_after_setup-firefox.sh が配置)
+//   配置先: <profile>/user.js  (scripts/setup/browsers.sh = just browsers が配置)
 //   反映  : ブラウザを再起動すると有効になる。
 //
 // ここに書いた値が「正」。GUI で変更しても再起動でここの値に戻る。
@@ -19,7 +19,7 @@ user_pref("sidebar.visibility", "always-show");
 user_pref("browser.startup.page", 1);            // 起動時にホームページ(=three.jsスタート画面)を表示
 user_pref("browser.newtabpage.enabled", false);  // 新規タブは空白 (好みで true)
 // ↑ browser.startup.homepage(自作スタート画面への file:// パス) は
-//   プロファイルのパスがランダムなため run_onchange スクリプトが自動注入する。
+//   プロファイルのパスがランダムなため just browsers が自動注入する。
 user_pref("browser.uidensity", 2);               // 0=標準 1=タッチ 2=コンパクト
 // userChrome.css / userContent.css を有効化 (UI 改造に必須)
 user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);

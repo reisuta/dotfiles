@@ -23,7 +23,7 @@
 
 ## クイックスタート
 
-OS によって最適な入り方が違うので以下から選ぶ。どちらでも最終的にやることは同じ (chezmoi が全パッケージインストール + 設定配置 + シェル切替まで実行)。
+OS によって最適な入り方が違うので以下から選ぶ。chezmoi は **設定ファイルの配置だけ** を担当し、パッケージ導入・シェル切替などのシステム設定は `just setup` で明示的に実行する。
 
 ### macOS / Ubuntu / WSL — chezmoi ワンライナー
 
@@ -31,7 +31,11 @@ OS によって最適な入り方が違うので以下から選ぶ。どちら�
 sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply reisuta
 ```
 
-curl 1コマンドで chezmoi 取得 → リポ clone → apply まで完結。`just` も `git` も事前に要らない。
+curl 1コマンドで chezmoi 取得 → リポ clone → 設定ファイル配置まで完結。続けてパッケージ導入等を行う:
+
+```bash
+cd "$(chezmoi source-path)" && just setup   # just が無ければ先に入れる (Ubuntu: apt / macOS: nix)
+```
 
 ### Arch Linux — `just install`
 
@@ -43,7 +47,7 @@ git clone https://github.com/reisuta/dotfiles ~/dotfiles && cd ~/dotfiles
 just install
 ```
 
-`just install` はローカル clone を chezmoi のソースとして init --apply する。`chezmoi` を pacman で入れ忘れても recipe 内で自動取得するので最低 `pacman -S just git` だけでも OK。
+`just install` はローカル clone を chezmoi のソースとして init し、`just setup` (パッケージ導入 → 設定配置 → システム設定) まで実行する。`chezmoi` を pacman で入れ忘れても recipe 内で自動取得するので最低 `pacman -S just git` だけでも OK。
 
 詳細は [`chezmoi init --apply`](#chezmoi-init---apply) の項を参照。
 
@@ -76,10 +80,10 @@ just install
 
 #### `chezmoi init --apply`
 
-> 🔴 大きな副作用 (パッケージインストール、シェル変更、sudo 要)
+> 🟡 限定的な副作用 (設定ファイルの配置のみ)
 
 **いつ使う?**
-- 新規マシンに dotfiles を導入するとき (= マシンセットアップで唯一叩くコマンド)
+- 新規マシンに dotfiles を導入するとき。パッケージ導入などは続けて [`just setup`](#just-setup) で行う
 
 **何が起きる?**
 
@@ -87,20 +91,15 @@ just install
 2. `github.com/reisuta/dotfiles` を `~/.local/share/chezmoi` に clone
 3. `~/.config/chezmoi/chezmoi.toml` を生成 (`.chezmoi.toml.tmpl` から)
    - `mode = "symlink"` → 設定ファイルは symlink 配置
-4. `run_once_before_install-packages.sh.tmpl` 実行 (1回限り)
-   - macOS: Determinate Nix を導入し、`darwin-rebuild switch --flake` で `flake.nix` を適用
-   - Arch: `pacman -S` でパッケージ一括インストール
-   - Ubuntu: `apt install` + curl で atuin/mise/eza/starship を別途取得
-   - 全 OS 共通: oh-my-zsh 取得 (プロンプトは Starship)
-5. 設定ファイルを **symlink** で配置 (例: `~/.zshrc` → `~/.local/share/chezmoi/dot_zshrc`)
-6. `run_once_after_change-shell.sh.tmpl` 実行 (1回限り)
-   - `/etc/shells` に zsh のパスを追加 (必要なら)
-   - `chsh -s $(which zsh)` でデフォルトシェル切替
+4. 設定ファイルを **symlink** で配置 (例: `~/.zshrc` → `~/.local/share/chezmoi/dot_zshrc`)
+
+パッケージ導入・シェル切替などは chezmoi では行わない (以前の `run_once_*` スクリプトは `just setup` に移した)。
 
 **例 (macOS / Ubuntu / WSL)**
 
 ```bash
 sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply reisuta
+cd "$(chezmoi source-path)" && just setup
 ```
 
 **例 (Arch Linux)**
@@ -148,11 +147,10 @@ chezmoi diff
 - symlink モードなので **基本的に不要** (リポジトリ編集が即時反映される)
 - `.chezmoiignore.tmpl` を変更した時 (除外ルール変更を反映するため)
 - 新しい dot_ ファイルを追加した時 (新規 symlink を作るため)
-- run_once スクリプトを変更した時 (再実行のため)
 
 **何が起きる?**
 - 想定状態と実際の状態が違うファイルだけ symlink を再作成
-- 該当する `run_once` スクリプトがあれば実行
+- スクリプトは実行しない (システム設定は `just setup` 系のタスクで明示的に行う)
 - 既に正しい状態のファイルは触らない
 
 **例**
@@ -266,7 +264,16 @@ git -C ~/dotfiles status   # ~/dotfiles/dot_gitconfig が untracked で出る
 ```bash
 $ just
 Available recipes:
-    install        # 初回セットアップ (chezmoi が無ければ取得し、このリポジトリを source として init --apply)
+    install        # 初回セットアップ (chezmoi 取得 → 設定初期化 → パッケージ/dotfile/システム設定)
+    setup          # パッケージ導入 → dotfile 配置 → システム設定 を順に実行 (初回/再セットアップ用)
+    packages       # OS を自動判定してパッケージを一括導入
+    dotfiles       # dotfile を配置 (chezmoi はファイルを置くだけ)
+    shell          # デフォルトシェルを zsh に切替
+    keyd           # keyd 設定を /etc/keyd へ反映 (native Arch のみ)
+    firewall       # ufw を有効化 (native Arch のみ)
+    wsl-conf       # /etc/wsl.conf を配置 (WSL のみ)
+    browsers       # Firefox / Zen の設定を反映
+    boot           # 起動画面 (rEFInd + Plymouth, Catppuccin) と予備 UKI を反映 (native Arch のみ)
     doctor         # 環境ヘルスチェック (副作用なし)
     lint           # シェルスクリプトの静的解析
     plugins-update # Neovim プラグインを最新化 (lazy.nvim sync)
@@ -288,8 +295,50 @@ Available recipes:
 
 **何が起きる?**
 1. `chezmoi` が PATH に無ければ `~/.local/bin/chezmoi` に curl 取得
-2. `chezmoi init --source=$(justfile_directory) --apply` 実行 (= ローカルリポジトリを chezmoi の source として登録 + apply)
-3. 以降は `chezmoi init --apply` の手順と同じ (run_once が走ってパッケージインストール等)
+2. `chezmoi init --source=$(justfile_directory)` 実行 (= ローカルリポジトリを chezmoi の source として登録)
+3. 続けて `just setup` を実行 (パッケージ導入 → 設定配置 → システム設定)
+
+---
+
+#### `just setup`
+
+> 🔴 大きな副作用 (パッケージインストール、シェル変更、sudo 要)
+
+**いつ使う?**
+- 初回セットアップ (`just install` から自動で呼ばれる)
+- パッケージリストを変えた後などに、まとめて再セットアップしたいとき
+
+**何が起きる?** 以下のタスクを順に実行する。どれも冪等で、個別にも叩ける。
+
+| タスク | 内容 | 対象 |
+|---|---|---|
+| `just packages` | macOS: Determinate Nix を導入し `darwin-rebuild switch --flake` で `flake.nix` を適用 / Arch: `pacman` + AUR / Ubuntu: `apt` + curl で atuin・mise 等。oh-my-zsh と npm グローバル CLI も | 全 OS |
+| `just dotfiles` | `chezmoi apply` | 全 OS |
+| `just shell` | `/etc/shells` に zsh を追加し `chsh` で切替 | 全 OS |
+| `just keyd` | `/etc/keyd` へ設定を反映して keyd を有効化 | native Arch |
+| `just firewall` | ufw を有効化 (inbound 拒否 / tailscale0 のみ許可) | native Arch |
+| `just wsl-conf` | `/etc/wsl.conf` を配置 | WSL |
+| `just browsers` | Firefox / Zen のプロファイルへ設定を反映 | 全 OS |
+
+設定を編集したら該当タスクだけ叩き直せばよい (例: keyd 設定を変えたら `just keyd`)。
+
+---
+
+#### `just boot`
+
+> 🔴 大きな副作用 (ブートローダ / initramfs の変更、sudo 要)
+
+ブートローダを触るので `just setup` には含めない。native Arch (UEFI + UKI 構成) 専用。
+
+**何が起きる?**
+1. `/boot` と起動まわりの `/etc` 設定を `~/.local/state/boot-backup/` に退避
+2. 予備の UKI (`arch-linux-fallback.efi`) を有効化
+3. Plymouth (起動スプラッシュ) を設定し、`quiet splash` をカーネル引数に追加
+4. `mkinitcpio -P` で UKI を再生成
+5. rEFInd (グラフィカルな起動メニュー) を ESP に入れ、`system/boot/` の設定とテーマを配置
+
+既存の systemd-boot は消さないので、UEFI の起動選択メニューからいつでも従来どおり起動できる。
+元に戻す手順は `scripts/setup/boot.sh` 冒頭のコメントを参照。
 
 **例**
 
@@ -443,28 +492,6 @@ just darwin-update && git -C ~/dotfiles diff flake.lock
 
 ---
 
-#### `chezmoi state delete-bucket --bucket=scriptState`
-
-> 🟡 限定的な副作用 (chezmoi の内部状態リセット)
-
-**いつ使う?**
-- `run_once_*` スクリプトを **再度実行したい** とき
-- パッケージリストを変えた後、再インストールしたいとき
-
-**何が起きる?**
-- chezmoi が「実行済」と覚えている `run_once_*` スクリプトの記録を削除
-- 次の `chezmoi apply` で全 run_once スクリプトが再実行される
-
-**例**
-
-```bash
-chezmoi state delete-bucket --bucket=scriptState
-chezmoi apply -v
-# → 全 run_once スクリプトが再走行
-```
-
----
-
 #### `chezmoi forget <ファイルパス>`
 
 > 🟡 限定的な副作用
@@ -500,7 +527,8 @@ chezmoi forget ~/.gitconfig
 | 利用可能なタスクを思い出したい | `just` |
 | Neovim プラグインを更新したい | `just plugins-update` |
 | ホーム既存ファイルを管理下に追加 | `chezmoi add ~/.foo` |
-| パッケージリスト変更後、再インストール | `chezmoi state delete-bucket --bucket=scriptState && chezmoi apply -v` |
+| パッケージリスト変更後、再インストール | `just packages` |
+| システム設定 (keyd / ufw 等) を反映し直したい | `just keyd` / `just firewall` など該当タスク |
 | macOS のパッケージを追加・更新 | `flake.nix` 編集 → `just darwin-switch` / `just darwin-update` |
 | 設定が壊れた、リセットしたい | `chezmoi diff` で確認 → `chezmoi apply --force` |
 
@@ -510,16 +538,17 @@ chezmoi forget ~/.gitconfig
 
 ```
 ┌─ chezmoi ──────────────────────────────────────────────────┐
-│ 唯一のセットアップ／運用ツール。                              │
+│ 設定ファイルの配置専任。スクリプトは実行しない。               │
 │   sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply reisuta
 │ 1コマンドで chezmoi 自身のダウンロード + リポジトリ clone +    │
-│ パッケージインストール + 設定配置 + シェル切替まで完了。       │
+│ 設定配置まで完了。                                           │
 │ 日常コマンド: chezmoi diff / apply / update / edit          │
 └─────────────────────────────────────────────────────────────┘
-                           ↑ 一部のメタタスクで使う
 ┌─ just ─────────────────────────────────────────────────────┐
-│ chezmoi の単純ラッパーは含めない。代わりに以下を担当:           │
+│ 命令的なセットアップとメタタスクを担当:                        │
 │   - just install      : 初回セットアップ (Arch で便利)         │
+│   - just setup        : パッケージ導入 + システム設定 (冪等)   │
+│     (packages / shell / keyd / firewall / wsl-conf / browsers) │
 │   - just doctor       : 環境健全性チェック                   │
 │   - just lint         : シェルスクリプト品質チェック          │
 │   - just plugins-update: Neovim プラグイン同期               │
@@ -557,11 +586,13 @@ chezmoi forget ~/.gitconfig
 │   ├── executable_claude-code-status   → ~/.local/bin/claude-code-status (Claude Code statusLine)
 │   └── executable_tmux-claude-status   → ~/.local/bin/tmux-claude-status (tmux ステータスバー)
 │
-├── run_once_before_install-packages.sh.tmpl  ← chezmoi が apply 前に1度だけ実行
-├── run_once_after_change-shell.sh.tmpl        ← chezmoi が apply 後に1度だけ実行
-│
 └── scripts/
-    └── doctor.sh                 ← `just doctor` の実体
+    ├── doctor.sh                 ← `just doctor` の実体
+    └── setup/                    ← `just setup` 系タスクの実体 (旧 run_once_* スクリプト)
+        ├── lib.sh                ← OS / distro / WSL 判定の共通ヘルパ
+        └── packages.sh, shell.sh, keyd.sh, firewall.sh, wsl-conf.sh, browsers.sh, boot.sh
+system/
+└── boot/                         ← `just boot` の素材 (rEFInd 設定 / Catppuccin テーマ)。ホームには配置しない
 ```
 
 ---
@@ -573,9 +604,6 @@ chezmoi forget ~/.gitconfig
 | `dot_<name>` | `~/.<name>` に配置 |
 | `private_<name>` | パーミッション 0600 |
 | `executable_<name>` | 実行権限を付与 |
-| `run_once_<...>.tmpl` | 1度だけ実行されるスクリプト (内容変更で再実行) |
-| `run_once_before_<...>` | apply 前に実行 |
-| `run_once_after_<...>` | apply 後に実行 |
 
 組み合わせ可: `private_executable_dot_foo` のように複数プレフィックスを連結できる。
 

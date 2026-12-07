@@ -52,6 +52,7 @@ window#waybar {
 #network,
 #cpu,
 #memory,
+#custom-storage,
 #pulseaudio,
 #battery,
 #tray {
@@ -72,6 +73,8 @@ window#waybar {
 
 /* 状態色 (i3status の color_good / degraded / bad に対応) */
 #battery.warning  { color: #f9e2af; }
+#custom-storage.warning  { color: #f9e2af; }   /* どこかのディスクが 90% 超 */
+#custom-storage.critical { color: #f38ba8; }   /* 95% 超 */
 #battery.critical { color: #f38ba8; }
 #cpu.warning      { color: #f9e2af; }
 #network.disconnected { color: #f38ba8; }

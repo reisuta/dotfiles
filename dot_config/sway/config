@@ -52,10 +52,9 @@ exec dex --autostart --environment sway
 # swayidle はアイドル抑制 (idle-inhibit) を尊重するので、抑制が立っている間は
 # timeout のロック/画面オフが発火しない。
 exec swayidle -w \
-    timeout 1800 'swaylock -f' \
-    timeout 3600 'swaymsg "output * power off"' resume 'swaymsg "output * power on"' \
+    timeout 7200 'swaylock -f' \
     before-sleep 'swaylock -f'
-    # timeout 1800 = 30分でロック / timeout 3600 = 60分で画面オフ (単位は秒)
+    # timeout 7200 = 2時間でロック (単位は秒) / 画面オフは無効化 (常時稼働・SSH用途のため)
 
 # 動画視聴中の自動ロック防止。
 # (1) 音声再生中はアイドル抑制を立てる常駐ツール (AUR: sway-audio-idle-inhibit-git)。
@@ -94,6 +93,8 @@ tiling_drag enable
 
 # waybar のネットワーク詳細ポップアップ (waybar-netinfo) を中央フロート表示
 for_window [app_id="netinfo-popup"] floating enable, resize set 520 300, move position center
+# waybar ストレージバーのクリックで開く ncdu を中央フロート表示
+for_window [app_id="storage-popup"] floating enable, resize set 1000 700, move position center
 
 bindsym $mod+Return exec kitty
 bindsym $mod+Shift+q kill

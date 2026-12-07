@@ -1,5 +1,5 @@
 # macOS のパッケージ定義 (nix-darwin)。旧 Brewfile の置き換え。
-# run_once_before_install-packages.sh.tmpl から
+# scripts/setup/packages.sh (just packages) から
 #   sudo darwin-rebuild switch --flake <dotfiles>#<arch>-darwin
 # として適用される。dotfiles の配置は chezmoi の担当なので home-manager は使わない。
 #

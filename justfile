@@ -3,20 +3,66 @@
 # 使い方: `just <task>`、または引数なしで `just` で一覧表示
 #
 # 棲み分け:
-#   - 設定ファイルの apply / diff / update / edit は `chezmoi` を直接叩く
-#   - ここには chezmoi 単体ではできないタスクのみ集約する
+#   - chezmoi は「dotfile の配置」に専念する (apply / diff / update / edit は chezmoi を直接)
+#   - 命令的なセットアップ (パッケージ/シェル/keyd/ufw/wsl.conf/ブラウザ) はここに集約する
+#     (旧: chezmoi の run_once_* / run_onchange_* スクリプト。source ツリーに散らばるのをやめた)
 
 set shell := ["bash", "-cu"]
 set dotenv-load := false
+
+REPO := justfile_directory()
 
 # デフォルト: 利用可能タスク一覧
 default:
     @just --list --unsorted
 
-# 初回セットアップ (chezmoi が無ければ取得し、このリポジトリを source として init --apply)
+# 初回セットアップ (chezmoi 取得 → 設定初期化 → パッケージ/dotfile/システム設定)
 install:
     @command -v chezmoi >/dev/null 2>&1 || sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$HOME/.local/bin"
-    PATH="$HOME/.local/bin:$PATH" chezmoi init --source={{ justfile_directory() }} --apply
+    PATH="$HOME/.local/bin:$PATH" chezmoi init --source={{ justfile_directory() }}
+    @just setup
+
+# ------------------------------------------------------------
+# セットアップ (旧 chezmoi run_* を移設。各タスクは冪等・明示実行)
+#   apply で勝手に走る魔法をやめ、名前付きタスクとして明示的に叩く。
+#   設定を編集したら該当タスク (just keyd / just browsers) を再実行する。
+# ------------------------------------------------------------
+
+# パッケージ導入 → dotfile 配置 → システム設定 を順に実行 (初回/再セットアップ用)
+setup: packages dotfiles shell keyd firewall wsl-conf browsers
+
+# OS を自動判定してパッケージを一括導入
+packages:
+    @bash {{ REPO }}/scripts/setup/packages.sh
+
+# dotfile を配置 (chezmoi はファイルを置くだけ)
+dotfiles:
+    chezmoi apply
+
+# デフォルトシェルを zsh に切替
+shell:
+    @bash {{ REPO }}/scripts/setup/shell.sh
+
+# keyd 設定を /etc/keyd へ反映 (native Arch のみ / keyd 設定を編集したら叩く)
+keyd:
+    @bash {{ REPO }}/scripts/setup/keyd.sh
+
+# ufw を有効化 (native Arch のみ)
+firewall:
+    @bash {{ REPO }}/scripts/setup/firewall.sh
+
+# /etc/wsl.conf を配置 (WSL のみ)
+wsl-conf:
+    @bash {{ REPO }}/scripts/setup/wsl-conf.sh
+
+# Firefox / Zen の設定を反映 (ブラウザ設定を編集したら叩く)
+browsers:
+    @bash {{ REPO }}/scripts/setup/browsers.sh
+
+# setup には含めない: ブートローダを触るので明示的に実行する
+# 起動画面 (rEFInd + Plymouth, Catppuccin) と予備 UKI を反映 (native Arch のみ)
+boot:
+    @bash {{ REPO }}/scripts/setup/boot.sh
 
 # 環境ヘルスチェック (副作用なし)
 doctor:
@@ -25,7 +71,7 @@ doctor:
 # シェルスクリプトの静的解析
 lint:
     @command -v shellcheck >/dev/null || { echo "shellcheck がインストールされていません"; exit 1; }
-    shellcheck scripts/doctor.sh
+    shellcheck scripts/doctor.sh scripts/setup/*.sh
     @echo "==> .tmpl は chezmoi が処理する形式なので shellcheck 対象外"
 
 # Neovim プラグインを最新化 (lazy.nvim sync)
