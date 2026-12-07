@@ -7,3 +7,7 @@
 # （dot_config/firefox・dot_config/zen はあくまで素材置き場）。
 .config/firefox
 .config/zen
+
+# nix/ は Home Manager 用の flake 置き場 (案B)。dotfile ではないので
+# ~/nix へ配置されないよう chezmoi の管理対象から除外する。
+nix
