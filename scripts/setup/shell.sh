@@ -5,7 +5,15 @@ set -euo pipefail
 # shellcheck source=scripts/setup/lib.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
-ZSH_PATH="$(command -v zsh || true)"
+if [ "$(os)" = "Darwin" ]; then
+    # macOS はログインシェルを OS 標準の /bin/zsh に固定する。
+    # nix-darwin も /run/current-system/sw/bin/zsh を入れるが、それをログインシェルにすると
+    # Nix が壊れたときにログインできなくなるため使わない。
+    ZSH_PATH="/bin/zsh"
+else
+    ZSH_PATH="$(command -v zsh || true)"
+fi
+
 if [ -z "$ZSH_PATH" ]; then
     echo "zsh が見つからないためシェル切替はスキップします"
     exit 0

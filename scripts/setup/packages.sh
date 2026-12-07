@@ -12,12 +12,34 @@ Darwin)
     # ========================================================
     # macOS
     # ========================================================
-    echo "==> [macOS] Installing packages via Homebrew"
-    if ! command -v brew >/dev/null 2>&1; then
-        /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-        [ -f /opt/homebrew/bin/brew ] && eval "$(/opt/homebrew/bin/brew shellenv)"
+    echo "==> [macOS] Installing packages via nix-darwin"
+
+    # Nix が無ければ Determinate Nix をインストール (flakes 有効・macOS 更新に強い)
+    if ! command -v nix >/dev/null 2>&1; then
+        if [ ! -x /nix/var/nix/profiles/default/bin/nix ]; then
+            curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix \
+                | sh -s -- install --no-confirm
+        fi
+        # shellcheck disable=SC1091
+        . /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh
     fi
-    brew bundle --file="$DOTFILES/Brewfile"
+
+    # flake.nix の darwinConfigurations は <arch>-darwin で定義してある
+    case "$(uname -m)" in
+        arm64)  DARWIN_SYSTEM="aarch64-darwin" ;;
+        x86_64) DARWIN_SYSTEM="x86_64-darwin" ;;
+        *) echo "未対応のアーキテクチャ: $(uname -m)"; exit 1 ;;
+    esac
+
+    # 初回は darwin-rebuild 自体が無いので flake から直接実行する
+    if command -v darwin-rebuild >/dev/null 2>&1; then
+        sudo darwin-rebuild switch --flake "$DOTFILES#$DARWIN_SYSTEM"
+    else
+        sudo nix run nix-darwin/master#darwin-rebuild -- switch --flake "$DOTFILES#$DARWIN_SYSTEM"
+    fi
+
+    # 以降のコマンド (oh-my-zsh / npm) が nix-darwin のパッケージを見られるようにする
+    export PATH="/run/current-system/sw/bin:$PATH"
     ;;
 
 Linux)
