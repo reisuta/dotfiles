@@ -42,7 +42,7 @@ function Test-Exe {
 #   starship.toml は ~/.config/starship.toml をシェル非依存で共有できる
 # -------------------------------------------------------------
 
-if (Test-Exe 'starship') { Invoke-Expression (&starship init powershell) }
+if (Test-Exe 'starship') { Invoke-Expression (& { (starship init powershell | Out-String) }) }
 if (Test-Exe 'zoxide')   { Invoke-Expression (& { (zoxide init powershell | Out-String) }) }
 if (Test-Exe 'mise')     { Invoke-Expression (& { (mise activate pwsh | Out-String) }) }
 
@@ -120,8 +120,9 @@ function dcd { docker compose down @args }
 # ファイル操作 / 移動
 # -------------------------------------------------------------
 
-function la { Get-ChildItem -Force @args }
-function ll { Get-ChildItem @args | Format-Table -AutoSize }
+# eza があれば全 distro で同じ表示に揃える。無ければ素の Get-ChildItem。
+function la { if (Test-Exe 'eza') { eza -a  @args } else { Get-ChildItem -Force @args } }
+function ll { if (Test-Exe 'eza') { eza -la @args } else { Get-ChildItem @args | Format-Table -AutoSize } }
 function cc { Clear-Host }
 function ..   { Set-Location .. }
 function ...  { Set-Location ../.. }
@@ -131,10 +132,13 @@ function e { explorer.exe $(if ($args.Count) { $args[0] } else { '.' }) }
 
 function which { Get-Command @args }
 
-# grep -r --line-number --color 相当
+# grep -r --line-number --color 相当。
+# rg があれば使う (.gitignore を尊重し、.git/node_modules を掘らないので桁違いに速い)。
+# 無ければ Select-String に落とす。zsh 側の gr='grep -r ...' と体験を揃える。
 function gr {
     param([Parameter(Mandatory)][string]$Pattern, [string]$Path = '.')
-    Get-ChildItem -Path $Path -Recurse -File | Select-String -Pattern $Pattern
+    if (Test-Exe 'rg') { rg --line-number --color always $Pattern $Path }
+    else { Get-ChildItem -Path $Path -Recurse -File | Select-String -Pattern $Pattern }
 }
 
 # ページャ。less があれば使い、無ければ標準のページングに落とす

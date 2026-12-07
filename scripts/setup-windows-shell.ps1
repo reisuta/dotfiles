@@ -124,7 +124,14 @@ $verbs = @(
 
 foreach ($verb in $verbs) {
     $key = "HKCU:\Software\Classes\$($verb.Key)"
-    if (Test-Path $key) { Note-Skip $verb.Key; continue }
+
+    # 存在チェックだけだと、後でラベルやコマンドを変えても再適用されない。
+    # App Paths / dev: と同様に command の内容まで比較する。
+    $curCmd = $null
+    if (Test-Path "$key\command") {
+        $curCmd = (Get-ItemProperty "$key\command").'(default)'
+    }
+    if ($curCmd -eq $verb.Command) { Note-Skip $verb.Key; continue }
 
     Note-Set $verb.Key
     if (-not $DryRun) {
