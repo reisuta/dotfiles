@@ -330,9 +330,11 @@ else {
     $json = Get-Content $wt -Raw | ConvertFrom-Json
     $hasScheme = @($json.schemes | Where-Object { $_.name -eq 'Tokyo Night' }).Count -gt 0
     $hasDefault = $false
-    if ($json.profiles.PSObject.Properties.Name -contains 'defaults') {
+    # Properties.Name と書くと、defaults が {} (初期状態) のとき StrictMode で例外になる。
+    # 名前で引けば、無い場合は $null が返るだけで済む。
+    if ($json.profiles.PSObject.Properties['defaults']) {
         $d = $json.profiles.defaults
-        $hasDefault = ($d.PSObject.Properties.Name -contains 'colorScheme') -and ($d.colorScheme -eq 'Tokyo Night')
+        $hasDefault = $d.PSObject.Properties['colorScheme'] -and ($d.colorScheme -eq 'Tokyo Night')
     }
 
     if ($hasScheme -and $hasDefault) {

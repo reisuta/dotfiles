@@ -28,6 +28,17 @@ Sway の操作感がそのまま使えないコストの方が大きくなった
 
 すべて冪等。`-DryRun` で差分だけ確認できる。
 
+## キー操作 (`autohotkey/main.ahk`)
+
+タイリングを使わず、Sway の操作だけを持ってくるための AutoHotkey v2 スクリプト。
+`Alt+Enter` でターミナル、`Alt+Shift+Q` で窓を閉じる、`Alt`+左ドラッグで窓を移動する。
+
+```powershell
+winget install -e --id AutoHotkey.AutoHotkey
+```
+
+導入後、Windows 側にコピーして起動する。GlazeWM とはキーが重なるので同時に使わない。
+
 ## タイリング環境 (`setup-windows-tiling.ps1`)
 
 Arch の Sway 環境を Windows 側で再現する。対応関係は以下。
